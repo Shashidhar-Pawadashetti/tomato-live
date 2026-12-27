@@ -1,0 +1,14 @@
+name = "tomato-live"
+main = "index.js"
+compatibility_date = "2026-05-15"
+
+[vars]
+ENABLE_EVAL = "true"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "tomato-live"
+database_id = "replace-with-your-own-d1-id"
+
+[triggers]
+crons = ["* * * * *"]

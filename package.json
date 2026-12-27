@@ -1,0 +1,12 @@
+{
+  "name": "tomato-live",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "engines": {"node": ">=22.16"},
+  "scripts": {
+    "start": "node --env-file-if-exists=.env local.js",
+    "test": "node --test flow.test.js",
+    "simulate": "node --env-file-if-exists=.env simulate.js"
+  }
+}
