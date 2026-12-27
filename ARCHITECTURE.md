@@ -1,5 +1,36 @@
 # Tomato Live architecture
 
+
+## Components
+
+```mermaid
+flowchart TD
+  C["Customer, restaurant and rider"] --> A["HTTP API and JWT checks"]
+  P["Mock payment provider"] --> H["Raw body HMAC check"]
+  A --> D[("D1 orders and actors")]
+  H --> D
+  A -->|"Background wake-up"| W["Dispatch worker"]
+  W -->|"Claim due jobs and reserve capacity"| D
+  D -->|"Order and latest GPS fix"| S["SSE tracking and ETA"]
+  S --> C
+  D --> T["Authorized support tools"]
+  T --> C
+```
+
+## Data model
+
+| Table | Key and purpose | Consistency rule |
+| --- | --- | --- |
+| actors | id identifies a customer, restaurant or rider. zone scopes the evaluation group. lat, lng and seen hold one location. | Only the rider token for the row can update that GPS fix. |
+| orders | id identifies the delivery. customer and restaurant reference actors. rider identifies the accepted assignment. | Unique customer and idem pair, unique non-null payment and offer IDs. |
+| orders as queue | offered identifies the candidate. offer is a unique random handle. due is the deadline in epoch milliseconds. | READY with no assigned rider and due at or before the database clock is eligible for dispatch. |
+| limits | key identifies an actor or evaluation client. window is the UTC minute and hits counts calls. | Atomic upsert resets or increments the fixed window. |
+
+## Trade-offs
+
+A single SQL writer gives each capacity decision a consistent view. It can become a bottleneck across cities. Grouping jobs by area is the starting point for sharding. Co-locating the queue and order removes an extra broker and the need for a cross-system transaction. In return, the live deployment depends on wake-ups from incoming activity. A dedicated scheduled consumer would bound idle retry latency. The separate Wrangler example includes a once-per-minute recovery trigger. The hosted deployment uses the request-triggered background worker.
+
+
 ## Write path
 
 HTTP → JWT verification and role check → SQLite or D1 statement → JSON response. The mock payment path authenticates raw bytes instead. Only the customer and restaurant on an order, the assigned rider and a trusted admin can read it. The tracking endpoint further restricts access to customer and admin.

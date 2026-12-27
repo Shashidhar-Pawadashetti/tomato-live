@@ -25,6 +25,50 @@ npm run simulate -- http://localhost:3000 300 100
 
 The simulator creates a fresh group, issues location pings, places and pays for orders, dispatches them, and performs pickup and delivery. It asserts unique assignments and the capacity bound. Its default is 200 orders and 100 riders. Use synthetic data only. Each actor creation call defines an isolated dispatch area, so create all participating actors together. Tokens last 24 hours.
 
+
+## Test logins and live demo
+
+[Run a complete test delivery](https://tomato-live-dispatch.captivatinglace16.chatgpt.site/demo) in a browser. The demo creates fresh actors and a mock order, verifies payment and replay protection, assigns a rider, tests duplicate acceptance, then reads live tracking and support results. It does not use real money.
+
+No static account or password is required. This command returns role-specific test JWTs. Keep tokens out of version control.
+
+```sh
+BASE=https://tomato-live-dispatch.captivatinglace16.chatgpt.site
+curl -sS "$BASE/api/eval/actors" -H 'Content-Type: application/json' \
+  -d '{"riders":2,"restaurants":1,"customers":1,"near":{"lat":12.9716,"lng":77.5946},"rider_capacity":2}'
+```
+
+| Use this response field | Permitted actions |
+| --- | --- |
+| customers[0].token | Place, read, cancel and track own orders, ask support |
+| restaurants[0].token | Accept paid orders, mark ready or cancel while allowed |
+| riders[0].token | Send location, poll and accept own offers, pick up and deliver |
+| Admin | Operator-issued only. The role test creates a local admin JWT. |
+
+## Feature status
+
+| Area | Implementation and scope |
+| --- | --- |
+| M1–M2 | JWT roles, input validation, scoped idempotency, state machine and cancellations |
+| M3 | Indexed coordinates, latest ping per rider, 60-second freshness check |
+| M4 | Durable queue, background dispatch, 30-second reservations, atomic capacity guards. Hosted retries depend on activity. |
+| M5 | SSE snapshots, live location and distance-based ETA |
+| M6 | Mock checkout, signed raw bytes, timestamp and payment event deduplication |
+| M7 | Local intent model, order and tracking tools, rule-based delay categories. No external LLM. |
+| G1–G2 | Integration tests and configurable moving-rider simulator |
+| Extras | Fixed-window limits on actor generation and support. Dispatch expands its search under load. Capacity allows multiple orders without route optimization. |
+
+## Verification and AI usage log
+
+On 27 December 2026, four integration tests passed. Local HTTP simulations completed 200 and 300 orders with 100 riders, zero duplicate assignments observed and a maximum load of two. A separate real-time local check returned HTTP 409 for the first rider after expiry, found the replacement offer on the second rider, and excluded both after 60 seconds without pings. These checks use synthetic fixtures. The public deployment passed a single end-to-end delivery through /demo, including payment replay, duplicate acceptance, a decreasing ETA and a final DELIVERED stream event. The 300-order run was local.
+
+| Stage | Use of ChatGPT / Codex | Verification |
+| --- | --- | --- |
+| Design and build | The participant supplied the Round 2 brief. Codex generated the backend, schema, API reference and demo from the requirements. | The state and concurrency tests exercise database predicates and failure responses. |
+| Testing | Codex wrote and ran the integration suite, simulator and timeout checks. | Assertions check IDs, capacity, role boundaries, payment handling, reassignment and tracking events. |
+| Release | Codex prepared the repository, documentation and hosted deployment and exercised the live API. | The public demo can be rerun independently. |
+| Runtime support | A small intent classifier selects the response emphasis. Tools return the authorized order snapshot and delay category. | No model generates payment decisions, assignments or order statuses. |
+
 ## API walkthrough
 
 Send JSON. For protected routes use Authorization with the value `Bearer <token>`. All errors have the shape `{"error":{"code":"CONFLICT","message":"..."}}`.
